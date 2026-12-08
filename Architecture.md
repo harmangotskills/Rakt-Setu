@@ -1,1 +1,0 @@
-[![Architecture diagram of harmangotskills/rakt-setu](https://gitdiagram.com/harmangotskills/rakt-setu/diagram.png)](https://gitdiagram.com/harmangotskills/rakt-setu?utm_source=readme&utm_medium=picture)
