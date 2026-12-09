@@ -55,15 +55,14 @@ export function Dropdown({
       {isOpen && (
         <div
           role="menu"
-          className="card"
+          className="dropdown-menu"
           style={{
             position: 'absolute',
             top: 'calc(100% + 6px)',
             [align === 'left' ? 'left' : 'right']: 0,
             minWidth: '180px',
             padding: '6px',
-            zIndex: 80,
-            boxShadow: 'var(--shadow-lg)'
+            zIndex: 80
           }}
         >
           {items.map((item, idx) => (

@@ -25,7 +25,7 @@ export function Toast({ id, title, message, type = 'success', onDismiss }) {
       role={type === 'error' ? 'alert' : 'status'}
       style={
         exiting
-          ? { opacity: 0, transform: 'translateX(100%)' }
+          ? { opacity: 0, transform: 'translateY(16px)' }
           : undefined
       }
     >

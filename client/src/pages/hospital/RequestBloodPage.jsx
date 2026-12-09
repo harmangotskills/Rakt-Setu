@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PortalLayout } from '../../layouts/PortalLayout';
 import { PortalPageHeader } from '../../components/PortalPageHeader';
+import { Icons } from '../../components/Icons';
 import { useToast } from '../../hooks/useToast';
 import ApiClient from '../../services/api';
 
@@ -29,7 +30,7 @@ const URGENCY_OPTIONS = [
   { value: 'CRITICAL (STAT)', label: 'CRITICAL STAT (< 30 Mins Trauma)' },
 ];
 
-const BLOOD_BANKS = [
+const DEFAULT_BLOOD_BANKS = [
   { value: 'Patiala Central Blood Centre', label: 'Patiala Central Blood Centre (Urban Estate)' },
   { value: 'Patiala Blood Bank', label: 'Patiala Blood Bank (Rajindra Campus)' },
 ];
@@ -54,52 +55,159 @@ export function RequestBloodPage() {
 
   const [bloodGroup, setBloodGroup] = useState(validInitialGroup);
   const [component, setComponent] = useState('Packed RBCs');
-  const [unitsRequired, setUnitsRequired] = useState(2);
+  const [unitsRequired, setUnitsRequired] = useState('2');
   const [urgency, setUrgency] = useState('ROUTINE');
   const [targetBloodBank, setTargetBloodBank] = useState('Patiala Central Blood Centre');
   const [department, setDepartment] = useState('Trauma ICU / OT-2');
   const [patientCaseId, setPatientCaseId] = useState('');
+  const [bloodBankFacilities, setBloodBankFacilities] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const submittingRef = useRef(false);
+  const unitsInputRef = useRef(null);
+  const caseIdInputRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadBloodBanks() {
+      try {
+        const res = await ApiClient.hospitals.getAll({ type: 'Blood Bank' });
+        if (!cancelled && res && res.success && res.data && Array.isArray(res.data.facilities)) {
+          setBloodBankFacilities(
+            res.data.facilities.filter((f) => f && f.type === 'Blood Bank' && f.name)
+          );
+        }
+      } catch {
+        // Retain default regional blood bank centres if facility directory fetch fails
+      }
+    }
+    loadBloodBanks();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const bloodBankOptions = useMemo(() => {
+    const map = new Map();
+    DEFAULT_BLOOD_BANKS.forEach((b) => map.set(b.value, b));
+    bloodBankFacilities.forEach((f) => {
+      if (!map.has(f.name)) {
+        map.set(f.name, {
+          value: f.name,
+          label: f.area ? `${f.name} (${f.area})` : f.name,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [bloodBankFacilities]);
+
+  const clearFieldError = (key) => {
+    if (formError) setFormError('');
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  const validateRequisition = () => {
+    const errors = {};
+    const trimmedUnits = String(unitsRequired).trim();
+    const parsedUnits = /^\d+$/.test(trimmedUnits) ? parseInt(trimmedUnits, 10) : NaN;
+    const trimmedCaseId = patientCaseId.trim();
+
+    if (!bloodGroup || !BLOOD_GROUPS.some((g) => g.value === bloodGroup)) {
+      errors.bloodGroup = 'Select a valid blood group.';
+    }
+    if (!component || !COMPONENTS.some((c) => c.value === component)) {
+      errors.component = 'Select a blood component type.';
+    }
+    if (!Number.isInteger(parsedUnits) || parsedUnits < 1 || parsedUnits > 25) {
+      errors.unitsRequired = 'Specify a whole number of units between 1 and 25.';
+    }
+    if (!urgency || !URGENCY_OPTIONS.some((u) => u.value === urgency)) {
+      errors.urgency = 'Select an urgency or priority level.';
+    }
+    if (!String(targetBloodBank || '').trim()) {
+      errors.targetBloodBank = 'Select a target blood centre.';
+    }
+    if (!String(department || '').trim()) {
+      errors.department = 'Select the requesting ward or OT.';
+    }
+    if (!trimmedCaseId) {
+      errors.patientCaseId = 'Enter the Patient Hospital Case ID or Cross-Match Specimen reference.';
+    }
+
+    return { errors, parsedUnits, trimmedCaseId };
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submittingRef.current || submitting) return;
 
-    const parsedUnits = parseInt(unitsRequired, 10);
-    if (!parsedUnits || parsedUnits < 1 || parsedUnits > 25) {
-      showToast('Invalid Quantity', 'Please specify between 1 and 25 blood units.', 'warning');
+    const { errors, parsedUnits, trimmedCaseId } = validateRequisition();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      const summaryMessage =
+        errors.unitsRequired ||
+        errors.patientCaseId ||
+        Object.values(errors)[0] ||
+        'Please review the highlighted requisition fields.';
+      setFormError(summaryMessage);
+      showToast('Validation Error', summaryMessage, 'warning');
+      if (errors.unitsRequired && unitsInputRef.current) {
+        unitsInputRef.current.focus();
+      } else if (errors.patientCaseId && caseIdInputRef.current) {
+        caseIdInputRef.current.focus();
+      }
       return;
     }
 
-    const resolvedCaseId =
-      patientCaseId.trim() || `CAS-${Math.floor(1000 + Math.random() * 9000)}`;
-
+    setFieldErrors({});
+    setFormError('');
+    submittingRef.current = true;
     setSubmitting(true);
+
     try {
       const res = await ApiClient.requests.create({
         bloodGroup,
         component,
         unitsRequired: parsedUnits,
         urgency,
-        targetBloodBank,
-        patientCaseId: resolvedCaseId,
-        department,
+        targetBloodBank: targetBloodBank.trim(),
+        patientCaseId: trimmedCaseId,
+        department: department.trim(),
       });
 
-      const createdId = res?.data?.request?.requestId;
+      if (!res || res.success === false || !res.data || !res.data.request) {
+        throw new Error(res?.message || 'Unexpected response from blood requisition service.');
+      }
+
+      const createdRequest = res.data.request;
+      const createdId = createdRequest.requestId || createdRequest._id;
+
       showToast(
         'Requisition Broadcasted',
         `Order${createdId ? ` (${createdId})` : ''} for ${parsedUnits} units of ${bloodGroup} ${component} saved in MongoDB.`,
         'success'
       );
-      navigate('/hospital/emergency-requests');
+
+      navigate('/hospital/emergency-requests', {
+        state: {
+          createdRequest,
+          confirmationMessage: `Requisition ${createdId ? `${createdId} ` : ''}transmitted to ${targetBloodBank.trim()} for ${parsedUnits} units of ${bloodGroup} ${component}.`,
+        },
+      });
     } catch (err) {
-      showToast(
-        'Requisition Failed',
-        err.message || 'Failed to submit requisition to server.',
-        'error'
-      );
+      const message = err?.message || 'Failed to submit requisition to server.';
+      setFormError(message);
+      showToast('Requisition Failed', message, 'error');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -122,7 +230,26 @@ export function RequestBloodPage() {
           <h3 className="card-title">Requisition Details</h3>
         </div>
         <div className="card-body">
-          <form id="form-hospital-requisition" onSubmit={handleSubmit}>
+          <form id="form-hospital-requisition" onSubmit={handleSubmit} noValidate>
+            {formError && (
+              <div
+                id="req-form-error"
+                role="alert"
+                className="mb-4"
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: '#FEF2F2',
+                  border: '1px solid #FECACA',
+                  color: '#991B1B',
+                  fontSize: '0.875rem',
+                  fontWeight: 500,
+                }}
+              >
+                {formError}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-4">
               <div className="form-group">
                 <label className="form-label" htmlFor="req-blood-group">
@@ -132,7 +259,11 @@ export function RequestBloodPage() {
                   id="req-blood-group"
                   className="form-select"
                   value={bloodGroup}
-                  onChange={(e) => setBloodGroup(e.target.value)}
+                  onChange={(e) => {
+                    setBloodGroup(e.target.value);
+                    clearFieldError('bloodGroup');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.bloodGroup)}
                   required
                 >
                   {BLOOD_GROUPS.map((g) => (
@@ -141,6 +272,9 @@ export function RequestBloodPage() {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.bloodGroup && (
+                  <p className="text-xs text-crimson mt-1">{fieldErrors.bloodGroup}</p>
+                )}
               </div>
 
               <div className="form-group">
@@ -151,7 +285,11 @@ export function RequestBloodPage() {
                   id="req-component"
                   className="form-select"
                   value={component}
-                  onChange={(e) => setComponent(e.target.value)}
+                  onChange={(e) => {
+                    setComponent(e.target.value);
+                    clearFieldError('component');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.component)}
                   required
                 >
                   {COMPONENTS.map((c) => (
@@ -160,6 +298,9 @@ export function RequestBloodPage() {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.component && (
+                  <p className="text-xs text-crimson mt-1">{fieldErrors.component}</p>
+                )}
               </div>
             </div>
 
@@ -169,15 +310,23 @@ export function RequestBloodPage() {
                   Quantity (Units) *
                 </label>
                 <input
+                  ref={unitsInputRef}
                   type="number"
                   id="req-units"
                   className="form-input"
                   min={1}
                   max={25}
                   value={unitsRequired}
-                  onChange={(e) => setUnitsRequired(e.target.value)}
+                  onChange={(e) => {
+                    setUnitsRequired(e.target.value);
+                    clearFieldError('unitsRequired');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.unitsRequired)}
                   required
                 />
+                {fieldErrors.unitsRequired && (
+                  <p className="text-xs text-crimson mt-1">{fieldErrors.unitsRequired}</p>
+                )}
               </div>
 
               <div className="form-group">
@@ -188,7 +337,11 @@ export function RequestBloodPage() {
                   id="req-urgency"
                   className="form-select"
                   value={urgency}
-                  onChange={(e) => setUrgency(e.target.value)}
+                  onChange={(e) => {
+                    setUrgency(e.target.value);
+                    clearFieldError('urgency');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.urgency)}
                   required
                 >
                   {URGENCY_OPTIONS.map((u) => (
@@ -197,6 +350,9 @@ export function RequestBloodPage() {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.urgency && (
+                  <p className="text-xs text-crimson mt-1">{fieldErrors.urgency}</p>
+                )}
               </div>
             </div>
 
@@ -209,15 +365,22 @@ export function RequestBloodPage() {
                   id="req-blood-bank"
                   className="form-select"
                   value={targetBloodBank}
-                  onChange={(e) => setTargetBloodBank(e.target.value)}
+                  onChange={(e) => {
+                    setTargetBloodBank(e.target.value);
+                    clearFieldError('targetBloodBank');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.targetBloodBank)}
                   required
                 >
-                  {BLOOD_BANKS.map((b) => (
+                  {bloodBankOptions.map((b) => (
                     <option key={b.value} value={b.value}>
                       {b.label}
                     </option>
                   ))}
                 </select>
+                {fieldErrors.targetBloodBank && (
+                  <p className="text-xs text-crimson mt-1">{fieldErrors.targetBloodBank}</p>
+                )}
               </div>
 
               <div className="form-group">
@@ -228,7 +391,11 @@ export function RequestBloodPage() {
                   id="req-dept"
                   className="form-select"
                   value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
+                  onChange={(e) => {
+                    setDepartment(e.target.value);
+                    clearFieldError('department');
+                  }}
+                  aria-invalid={Boolean(fieldErrors.department)}
                   required
                 >
                   {DEPARTMENTS.map((dept) => (
@@ -237,6 +404,9 @@ export function RequestBloodPage() {
                     </option>
                   ))}
                 </select>
+                {fieldErrors.department && (
+                  <p className="text-xs text-crimson mt-1">{fieldErrors.department}</p>
+                )}
               </div>
             </div>
 
@@ -245,15 +415,35 @@ export function RequestBloodPage() {
                 Patient Hospital Case ID / Cross-Match Specimen *
               </label>
               <input
+                ref={caseIdInputRef}
                 type="text"
                 id="req-case-id"
                 className="form-input"
                 placeholder="e.g. CAS-ER-9912 / Cross-Match #XM-44"
                 value={patientCaseId}
-                onChange={(e) => setPatientCaseId(e.target.value)}
+                onChange={(e) => {
+                  setPatientCaseId(e.target.value);
+                  clearFieldError('patientCaseId');
+                }}
+                aria-invalid={Boolean(fieldErrors.patientCaseId)}
                 required
               />
+              {fieldErrors.patientCaseId && (
+                <p className="text-xs text-crimson mt-1">{fieldErrors.patientCaseId}</p>
+              )}
             </div>
+
+            {submitting && (
+              <div
+                id="req-submitting-status"
+                role="status"
+                aria-live="polite"
+                className="mb-4 text-xs font-medium text-slate-600 flex items-center gap-2"
+              >
+                <Icons.activity size={14} />
+                <span>Transmitting requisition order to {targetBloodBank}...</span>
+              </div>
+            )}
 
             <div className="pt-4 border-t border-border-light flex justify-end gap-3">
               <Link to="/hospital/dashboard" className="btn btn-secondary">
@@ -264,6 +454,7 @@ export function RequestBloodPage() {
                 id="btn-submit-requisition"
                 className="btn btn-primary"
                 disabled={submitting}
+                aria-busy={submitting}
               >
                 {submitting ? 'Broadcasting to Regional Depots...' : 'Transmit Requisition Order'}
               </button>

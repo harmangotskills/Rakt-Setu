@@ -329,7 +329,14 @@
   border-radius: var(--radius-lg);
   box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
-  overflow: hidden;
+  overflow: visible;
+}
+
+.dropdown-menu {
+  background: var(--surface-white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
 }
 
 .card:hover {
@@ -738,12 +745,14 @@
   padding: 20px;
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
   transition: all var(--transition-base);
 }
 
 .modal-backdrop.open {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
 }
 
 .modal-content {
@@ -793,19 +802,22 @@
    -------------------------------------------------------------------------- */
 .toast-container {
   position: fixed;
-  top: 20px;
-  right: 20px;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 200;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 10px;
+  max-width: calc(100vw - 24px);
   pointer-events: none;
 }
 
 .toast {
   pointer-events: auto;
-  min-width: 300px;
-  max-width: 400px;
+  min-width: min(300px, calc(100vw - 24px));
+  max-width: min(420px, calc(100vw - 24px));
   background: var(--surface-white);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
@@ -819,8 +831,8 @@
 }
 
 @keyframes slideInToast {
-  from { transform: translateX(100%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
 .toast-icon {
@@ -949,5 +961,8 @@
   }
   .mobile-bottom-nav {
     display: flex;
+  }
+  .toast-container {
+    bottom: calc(var(--mobile-bottom-nav-height) + 12px);
   }
 }

@@ -192,6 +192,7 @@ describe('Feedback & Reusable UI Components', () => {
     expect(screen.getByLabelText('Notes')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Filter/i }));
+    expect(screen.getByRole('menu')).toHaveClass('dropdown-menu');
     fireEvent.click(screen.getByRole('menuitem', { name: 'All Units' }));
     expect(onSelect).toHaveBeenCalledTimes(1);
 

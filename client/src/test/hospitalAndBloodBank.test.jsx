@@ -247,14 +247,26 @@ describe('Phase 6 — Hospital & Blood Bank Portals Migration', () => {
     expect(printSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('submits RequestBloodPage with fixed #req-blood-bank & #req-dept IDs and navigates to tracker', async () => {
+  it('submits RequestBloodPage with fixed #req-blood-bank & #req-dept IDs, displays confirmation, and navigates to tracker', async () => {
     vi.spyOn(ApiClient.auth, 'getMe').mockResolvedValue({
       success: true,
       data: { user: HOSP_USER },
     });
+    const createdReq = {
+      _id: 'req-99',
+      requestId: 'REQ-9999',
+      bloodGroup: 'O-',
+      component: 'Packed RBCs',
+      unitsRequired: 4,
+      urgency: 'CRITICAL (STAT)',
+      targetBloodBank: 'Patiala Blood Bank',
+      patientCaseId: 'CAS-SURG-108',
+      department: 'Cardiothoracic Surgery',
+      status: 'Pending',
+    };
     const createSpy = vi.spyOn(ApiClient.requests, 'create').mockResolvedValue({
       success: true,
-      data: { request: { _id: 'req-99', requestId: 'REQ-9999' } },
+      data: { request: createdReq },
     });
 
     renderApp('/hospital/request-blood?group=O-');
@@ -281,6 +293,7 @@ describe('Phase 6 — Hospital & Blood Bank Portals Migration', () => {
     fireEvent.click(document.getElementById('btn-submit-requisition'));
 
     await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledTimes(1);
       expect(createSpy).toHaveBeenCalledWith({
         bloodGroup: 'O-',
         component: 'Packed RBCs',
@@ -293,6 +306,100 @@ describe('Phase 6 — Hospital & Blood Bank Portals Migration', () => {
       expect(
         screen.getByRole('heading', { name: /Emergency STAT Requisition Tracker/i })
       ).toBeInTheDocument();
+      expect(document.getElementById('req-confirmation-banner')).toHaveTextContent('REQ-9999');
+      expect(screen.getByText('REQ-9999')).toBeInTheDocument();
+    });
+  });
+
+  it('validates RequestBloodPage inline, preserves inputs on API failure, and prevents duplicate submissions', async () => {
+    vi.spyOn(ApiClient.auth, 'getMe').mockResolvedValue({
+      success: true,
+      data: { user: HOSP_USER },
+    });
+
+    let resolvePending;
+    const createSpy = vi
+      .spyOn(ApiClient.requests, 'create')
+      .mockRejectedValueOnce(new Error('Blood depot gateway timeout (503).'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolvePending = resolve;
+          })
+      );
+
+    renderApp('/hospital/request-blood');
+
+    await waitFor(() => {
+      expect(document.getElementById('btn-submit-requisition')).toBeInTheDocument();
+    });
+
+    // 1. Empty Patient Case ID should show inline validation feedback and NOT call API
+    fireEvent.click(document.getElementById('btn-submit-requisition'));
+    await waitFor(() => {
+      expect(document.getElementById('req-form-error')).toHaveTextContent(
+        /Patient Hospital Case ID/i
+      );
+    });
+    expect(createSpy).not.toHaveBeenCalled();
+
+    // 2. Out-of-range units should show inline validation feedback and preserve Case ID
+    fireEvent.change(document.getElementById('req-case-id'), {
+      target: { value: 'CAS-VAL-404' },
+    });
+    fireEvent.change(document.getElementById('req-units'), { target: { value: '30' } });
+    fireEvent.click(document.getElementById('btn-submit-requisition'));
+    await waitFor(() => {
+      expect(document.getElementById('req-form-error')).toHaveTextContent(/between 1 and 25/i);
+    });
+    expect(document.getElementById('req-case-id').value).toBe('CAS-VAL-404');
+    expect(createSpy).not.toHaveBeenCalled();
+
+    // 3. API failure displays actual error banner and preserves user's form values
+    fireEvent.change(document.getElementById('req-units'), { target: { value: '3' } });
+    fireEvent.click(document.getElementById('btn-submit-requisition'));
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledTimes(1);
+      expect(document.getElementById('req-form-error')).toHaveTextContent(
+        'Blood depot gateway timeout (503).'
+      );
+    });
+    expect(document.getElementById('req-units').value).toBe('3');
+    expect(document.getElementById('req-case-id').value).toBe('CAS-VAL-404');
+
+    // 4. Rapid double submission while pending shows loading state and fires API only once
+    fireEvent.click(document.getElementById('btn-submit-requisition'));
+    fireEvent.submit(document.getElementById('form-hospital-requisition'));
+
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledTimes(2);
+      expect(document.getElementById('btn-submit-requisition')).toBeDisabled();
+      expect(document.getElementById('req-submitting-status')).toBeInTheDocument();
+    });
+
+    resolvePending({
+      success: true,
+      data: {
+        request: {
+          _id: 'req-100',
+          requestId: 'REQ-8888',
+          bloodGroup: 'O+',
+          component: 'Packed RBCs',
+          unitsRequired: 3,
+          urgency: 'ROUTINE',
+          targetBloodBank: 'Patiala Central Blood Centre',
+          patientCaseId: 'CAS-VAL-404',
+          department: 'Trauma ICU / OT-2',
+          status: 'Pending',
+        },
+      },
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: /Emergency STAT Requisition Tracker/i })
+      ).toBeInTheDocument();
+      expect(document.getElementById('req-confirmation-banner')).toHaveTextContent('REQ-8888');
     });
   });
 

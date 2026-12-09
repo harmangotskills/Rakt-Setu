@@ -16,8 +16,10 @@ export function ConfirmDialogProvider({ children }) {
 
   const onConfirmRef = useRef(null);
   const resolverRef = useRef(null);
+  const processingRef = useRef(false);
 
   const closeDialog = useCallback((resolvedValue = false) => {
+    processingRef.current = false;
     setDialogState((prev) => ({ ...prev, isOpen: false }));
     setIsProcessing(false);
     onConfirmRef.current = null;
@@ -34,6 +36,7 @@ export function ConfirmDialogProvider({ children }) {
           ? titleOrOptions
           : { title: titleOrOptions, message, onConfirm, confirmText, isDanger };
 
+      processingRef.current = false;
       onConfirmRef.current = options.onConfirm || null;
       setIsProcessing(false);
       setDialogState({
@@ -42,7 +45,7 @@ export function ConfirmDialogProvider({ children }) {
         message: options.message || '',
         confirmText: options.confirmText || 'Confirm',
         cancelText: options.cancelText || 'Cancel',
-        isDanger: Boolean(options.isDanger)
+        isDanger: Boolean(options.isDanger || options.destructive)
       });
 
       return new Promise((resolve) => {
@@ -53,15 +56,17 @@ export function ConfirmDialogProvider({ children }) {
   );
 
   const handleConfirm = useCallback(async () => {
-    if (isProcessing) return;
+    if (processingRef.current || isProcessing) return;
     const callback = onConfirmRef.current;
 
     if (typeof callback === 'function') {
+      processingRef.current = true;
       setIsProcessing(true);
       try {
         await callback();
         closeDialog(true);
       } catch (err) {
+        processingRef.current = false;
         setIsProcessing(false);
       }
     } else {
@@ -70,7 +75,7 @@ export function ConfirmDialogProvider({ children }) {
   }, [isProcessing, closeDialog]);
 
   const handleCancel = useCallback(() => {
-    if (isProcessing) return;
+    if (processingRef.current || isProcessing) return;
     closeDialog(false);
   }, [isProcessing, closeDialog]);
 

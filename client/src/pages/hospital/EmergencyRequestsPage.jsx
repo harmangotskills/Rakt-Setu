@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { PortalLayout } from '../../layouts/PortalLayout';
 import { PortalPageHeader } from '../../components/PortalPageHeader';
 import { EmptyState } from '../../components/EmptyState';
@@ -18,25 +18,41 @@ export function EmergencyRequestsPage() {
   const { showConfirmDialog } = useConfirmDialog();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [requests, setRequests] = useState([]);
+  const initialCreated = location.state?.createdRequest || null;
+  const initialConfirmation = location.state?.confirmationMessage || '';
+
+  const [requests, setRequests] = useState(initialCreated ? [initialCreated] : []);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [confirmationBanner, setConfirmationBanner] = useState(initialConfirmation);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [busyId, setBusyId] = useState(null);
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const res = await ApiClient.requests.getAll();
       if (res && res.success && res.data && Array.isArray(res.data.requests)) {
-        setRequests(res.data.requests);
+        const fetched = res.data.requests;
+        if (initialCreated) {
+          const createdKey = initialCreated._id || initialCreated.requestId;
+          const alreadyPresent = fetched.some(
+            (item) => (item._id && item._id === createdKey) || (item.requestId && item.requestId === initialCreated.requestId)
+          );
+          setRequests(alreadyPresent ? fetched : [initialCreated, ...fetched]);
+        } else {
+          setRequests(fetched);
+        }
       }
-    } catch {
-      // Keep current requests on transient failure
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to load requisition tracking feed.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [initialCreated]);
 
   useEffect(() => {
     loadRequests();
@@ -137,6 +153,54 @@ export function EmergencyRequestsPage() {
         ))}
       </div>
 
+      {confirmationBanner && (
+        <div
+          id="req-confirmation-banner"
+          role="status"
+          aria-live="polite"
+          className="mb-4 flex items-center justify-between gap-3"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--success-bg)',
+            border: '1px solid var(--success-border)',
+            color: 'var(--success-color)',
+            fontSize: '0.875rem',
+            fontWeight: 500,
+          }}
+        >
+          <span>{confirmationBanner}</span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setConfirmationBanner('')}
+            aria-label="Dismiss confirmation banner"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            color: '#991B1B',
+            fontSize: '0.875rem',
+          }}
+        >
+          <span>{loadError}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={loadRequests}>
+            Retry
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingSpinner label="Loading emergency dispatch stream..." />
       ) : (
@@ -169,9 +233,16 @@ export function EmergencyRequestsPage() {
                 <div key={reqId || r.requestId} className="emergency-stat-card animate-fade-in">
                   <div className="flex justify-between items-start">
                     <div>
-                      <span className={`badge ${isHighUrgency ? 'badge-crimson' : 'badge-amber'}`}>
-                        {r.urgency || 'ROUTINE'}
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`badge ${isHighUrgency ? 'badge-crimson' : 'badge-amber'}`}>
+                          {r.urgency || 'ROUTINE'}
+                        </span>
+                        {r.requestId && (
+                          <span className="badge badge-slate" style={{ fontFamily: 'var(--font-mono)' }}>
+                            {r.requestId}
+                          </span>
+                        )}
+                      </div>
                       <h4 className="font-bold text-lg text-slate-900 mt-2">
                         {r.bloodGroup} {r.component} ({r.unitsRequired} Units)
                       </h4>
