@@ -1,0 +1,10 @@
+/* Preserves global.css light-mode design tokens on portal and auth pages
+   when landing-3d.css (:root dark palette) is also imported in the SPA bundle.
+   LandingPage applies class="rs-landing-body" to <body> to activate dark tokens. */
+body:not(.rs-landing-body) {
+  --crimson-primary: #A92B27;
+  --crimson-deep: #86161B;
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+}
