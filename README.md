@@ -28,7 +28,7 @@ requisition workflows.
 
 ## Architecture
 
-Rakt-Setu follows a **3 tier, database-first architecture**.
+Rakt-Setu follows a **3-tier, database-first architecture**.
 
 ### 1. Client Presentation Layer (Frontend)
 
