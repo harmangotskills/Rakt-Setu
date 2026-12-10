@@ -67,4 +67,5 @@ desktop.ini
 **/*.md
 *.MD
 **/*.MD
+!architecture.md
 *VIVA_GUIDE*
