@@ -60,7 +60,7 @@ flowchart TB
 
 ## 3. Client Presentation Layer (`client/` & `public/`)
 
-The primary modern frontend lives in `client/` as a React 18 Single-Page Application built with Vite ([vite.config.js](file:///c:/Users/mitta/Rakt-Setu/client/vite.config.js)). In local development, Vite proxies `/api` requests to `http://localhost:5000`. A parallel static HTML5/Vanilla JS portal also exists in `public/` and is served directly by Express when `NODE_ENV !== 'production'` or `SERVE_STATIC=true`.
+The primary modern frontend lives in `client/` as a React 18 Single Page Application built with Vite ([vite.config.js](file:///c:/Users/mitta/Rakt-Setu/client/vite.config.js)). In local development, Vite proxies `/api` requests to `http://localhost:5000`. A parallel static HTML5/Vanilla JS portal also exists in `public/` and is served directly by Express when `NODE_ENV !== 'production'` or `SERVE_STATIC=true`.
 
 ### 3.1 Application Shell & Context Providers
 Defined in [App.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/App.jsx):
