@@ -1,4 +1,4 @@
-# Rakt-Setu
+# RaktSetu
 
 ## Problem We Are Solving 
 
