@@ -18,16 +18,16 @@ flowchart TB
         Vercel["Vercel Serverless (vercel.json -> api/index.js)"]
     end
 
-    subgraph Backend["Application & API Layer (server/src/)"]
-        Security["Security Pipeline\nHelmet CSP · CORS · Rate Limit · CSRF"]
-        AuthRBAC["Auth & RBAC\nHttpOnly JWT · tokenVersion · Role & Facility Isolation"]
-        Routes["Express REST Routes\n/api/auth · /donors · /inventory · /requests · /hospitals · /documents"]
-        Services["Domain Services & Helpers\nmatching.service · transactionHelper · documentToken · storage.adapter"]
+    subgraph Backend["Application and API Layer (server/src/)"]
+        Security["Security Pipeline: Helmet CSP, CORS, Rate Limit, CSRF"]
+        AuthRBAC["Auth and RBAC: HttpOnly JWT, tokenVersion, Role and Facility Isolation"]
+        Routes["Express REST Routes: /api/auth, /donors, /inventory, /requests, /hospitals, /documents"]
+        Services["Domain Services: matching.service, transactionHelper, documentToken, storage.adapter"]
     end
 
-    subgraph Data["Authoritative Data & Storage Layer"]
-        Mongo["MongoDB + Mongoose ODM (raktsetu)\nUser · Hospital · BloodUnit · Request · Appointment · Donation · Document"]
-        Storage["File Storage\nLocal Disk (server/src/uploads) | S3 / Cloudflare R2"]
+    subgraph Data["Authoritative Data and Storage Layer"]
+        Mongo["MongoDB via Mongoose ODM (raktsetu): 7 Core Models"]
+        Storage["File Storage: Local Disk (server/src/uploads) or S3 / Cloudflare R2"]
     end
 
     ReactSPA --> ViteProxy --> Security
@@ -50,7 +50,7 @@ flowchart TB
 
 | Directory / File | Responsibility |
 | :--- | :--- |
-| [api/index.js](file:///c:/Users/mitta/Rakt-Setu/api/index.js) & [vercel.json](file:///c:/Users/mitta/Rakt-Setu/vercel.json) | Vercel serverless entrypoint routing `/api/(.*)` in `bom1` region to the Express app. |
+| [api/index.js](file:///c:/Users/mitta/Rakt-Setu/api/index.js), [server/api/index.js](file:///c:/Users/mitta/Rakt-Setu/server/api/index.js) & [vercel.json](file:///c:/Users/mitta/Rakt-Setu/vercel.json) | Vercel serverless entrypoints routing `/api/(.*)` in `bom1` region to the Express app. |
 | [client/](file:///c:/Users/mitta/Rakt-Setu/client/package.json) | React 18 + Vite SPA frontend (`react-router-dom` v6, Vitest + Testing Library). |
 | [public/](file:///c:/Users/mitta/Rakt-Setu/public/index.html) | Multi-page HTML5 / CSS3 / Vanilla ES6+ static portal served by Express when static serving is enabled. |
 | [server/src/](file:///c:/Users/mitta/Rakt-Setu/server/src/app.js) | Express REST API, middleware pipeline, Mongoose models, controllers, and domain services. |
@@ -62,10 +62,11 @@ flowchart TB
 
 The primary modern frontend lives in `client/` as a React 18 Single Page Application built with Vite ([vite.config.js](file:///c:/Users/mitta/Rakt-Setu/client/vite.config.js)). In local development, Vite proxies `/api` requests to `http://localhost:5000`. A parallel static HTML5/Vanilla JS portal also exists in `public/` and is served directly by Express when `NODE_ENV !== 'production'` or `SERVE_STATIC=true`.
 
-### 3.1 Application Shell & Context Providers
-Defined in [App.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/App.jsx):
+### 3.1 Application Shell, Styling Isolation & Context Providers
+Defined in [App.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/App.jsx) and [main.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/main.jsx):
 - **`AuthProvider`** ([AuthContext.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/context/AuthContext.jsx)): Hydrates the active session on boot via `GET /api/auth/me`, normalizes user roles/facility metadata ([session.js](file:///c:/Users/mitta/Rakt-Setu/client/src/utils/session.js)), purges legacy storage keys, and wires a global `401` unauthorized handler.
 - **`ToastProvider`** ([ToastContext.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/context/ToastContext.jsx)) & **`ConfirmDialogProvider`** ([ConfirmDialogContext.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/context/ConfirmDialogContext.jsx)): Global transient notifications and confirmation modals.
+- **Theme Isolation & Print Engine:** [main.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/main.jsx) loads the 7 portal stylesheets in cascade order followed by [theme-isolation.css](file:///c:/Users/mitta/Rakt-Setu/client/src/styles/theme-isolation.css), keeping the dark landing palette (`body.rs-landing-body`) isolated from light-mode portal/auth views. Client-side donor passes, slips, and reports are generated via [printEngine.js](file:///c:/Users/mitta/Rakt-Setu/client/src/utils/printEngine.js).
 
 ### 3.2 Routing & Role Portal Mapping
 Configured in [AppRouter.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/routes/AppRouter.jsx), [ProtectedRoute.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/routes/ProtectedRoute.jsx), and [PublicOnlyRoute.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/routes/PublicOnlyRoute.jsx):
@@ -114,7 +115,7 @@ In [server/src/app.js](file:///c:/Users/mitta/Rakt-Setu/server/src/app.js), ever
 
 | Mount Path | Router File | Core Capabilities & Access Rules |
 | :--- | :--- | :--- |
-| `/api/auth` | [auth.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/auth.routes.js) | `POST /register` (blocks `SUPER_ADMIN` self-registration), `POST /login` (optional `expectedRole` portal check), `GET /me`, `POST /logout` (increments `tokenVersion` & clears cookie). |
+| `/api/auth` | [auth.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/auth.routes.js) | `POST /register` (blocks `SUPER_ADMIN` self-registration, maps `HOSPITAL` -> `HOSPITAL_STAFF` and `BLOOD_BANK` -> `ADMIN`), `POST /login` (optional `expectedRole` portal check, role-scoped profile sanitization), `GET /me`, `POST /logout` (verifies token ignoring expiration, increments `tokenVersion`, and clears cookie). |
 | `/api/donors` | [donor.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/donor.routes.js) | Donor profile/vitals (`DONOR`), donation history, appointment booking/cancellation, staff appointment completion (`HOSPITAL_STAFF`, `ADMIN`, `SUPER_ADMIN`), donor directory, and donor document/photo uploads. |
 | `/api/inventory` | [inventory.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/inventory.routes.js) | Inventory search & 8-group stock aggregation (`ADMIN`, `SUPER_ADMIN`, `HOSPITAL_STAFF`), atomic unit reservation (`POST /:id/reserve`), and unit CRUD (`ADMIN`, `SUPER_ADMIN`). |
 | `/api/requests` | [request.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/request.routes.js) | Blood requisition lifecycle (`Pending` -> `Approved` -> `Dispatched` / `Fulfilled` / `Rejected` / `Cancelled`), compatibility matching (`GET /:id/match`), with hospital isolation for `HOSPITAL_STAFF` and dispatch restricted to admins. |
@@ -169,6 +170,7 @@ sequenceDiagram
 - Targets database `raktsetu` (configurable via `DB_NAME`) with `maxPoolSize: 10`, `serverSelectionTimeoutMS: 5000`, and `cachedPromise` deduplication to prevent cold-start connection storms in serverless environments.
 - Resets `cachedPromise` automatically on `disconnected`, `close`, or `error` events and sanitizes credentials from connection logs.
 - In production or Vercel (`VERCEL=1`), `MONGODB_URI` is strictly required and in-memory fallbacks are disabled. In local dev/test, `MongoMemoryReplSet` (`USE_REPLICA_SET=true`) or `MongoMemoryServer` (`ENABLE_IN_MEMORY_DB=true` / `USE_MEMORY_DB=true`) can be enabled explicitly.
+- **Idempotent Seeding ([seedData.js](file:///c:/Users/mitta/Rakt-Setu/server/src/config/seedData.js)):** Populates evaluation hospitals, blood banks, users, inventory, and requests only when `User.countDocuments() === 0`, and blocks automatic seeding in production unless `ALLOW_PRODUCTION_SEED=true`.
 
 ### 6.2 Core Mongoose Schemas & Relationships
 
@@ -198,8 +200,8 @@ erDiagram
 
 ## 7. Testing & Deployment Architecture
 
-- **Backend Automated Test Runner (`npm test` -> [runAllTests.js](file:///c:/Users/mitta/Rakt-Setu/server/tests/runAllTests.js)):** Executes 7 suites (`auth.test.js`, `rbac.test.js`, `mongodb.test.js`, `multer.test.js`, `regression.test.js`, `productionHardening.test.js`, `serverlessCompatibility.test.js`) using `supertest` and `mongodb-memory-server`. Additional standalone verification scripts exist in `server/tests/` (e.g., `e2eLiveServerTest.js`, `criticalHardening.test.js`, `securityVerification.test.js`, `appointmentBookingFlow.test.js`).
-- **Frontend Test Suite (`client` -> `npm test` -> `vitest run`):** Uses Vitest + `jsdom` + React Testing Library across [client/src/test/](file:///c:/Users/mitta/Rakt-Setu/client/src/test/authAndRoutes.test.jsx) covering routes, auth context, portal flows, UI components, and the print engine.
+- **Backend Automated Test Runner (`npm test` -> [runAllTests.js](file:///c:/Users/mitta/Rakt-Setu/server/tests/runAllTests.js)):** Executes 61 checks across 7 suites (`auth.test.js`, `rbac.test.js`, `mongodb.test.js`, `multer.test.js`, `regression.test.js`, `productionHardening.test.js`, `serverlessCompatibility.test.js`) using `supertest` and `mongodb-memory-server`. Additional standalone verification scripts exist in `server/tests/` (e.g., `e2eLiveServerTest.js`, `criticalHardening.test.js`, `securityVerification.test.js`, `appointmentBookingFlow.test.js`).
+- **Frontend Test Suite (`client` -> `npm test` -> `vitest run`):** Uses Vitest + `jsdom` + React Testing Library across 7 test files in [client/src/test/](file:///c:/Users/mitta/Rakt-Setu/client/src/test/authAndRoutes.test.jsx) covering routes, auth context, portal flows, UI components, and the print engine.
 - **Deployment Topology:**
-  - **Local Full-Stack:** Express serves `/api/*` and static files on port `5000` (`npm start`), while Vite dev server runs on port `5173` proxying `/api` to `:5000`.
-  - **Vercel Serverless:** [vercel.json](file:///c:/Users/mitta/Rakt-Setu/vercel.json) routes `/api/(.*)` to [api/index.js](file:///c:/Users/mitta/Rakt-Setu/api/index.js), requiring `MONGODB_URI`, a >=32-character `JWT_SECRET`, `CORS_ORIGIN`, and S3/R2 credentials (`STORAGE_PROVIDER=s3` or `r2`) for document uploads.
+  - **Local Full-Stack:** Express serves `/api/*` and `public/` static files on port `5000` (`npm start`), while the Vite dev server runs on port `5173` proxying `/api` to `:5000`.
+  - **Vercel Serverless:** [vercel.json](file:///c:/Users/mitta/Rakt-Setu/vercel.json) rewrites `/api/(.*)` to [api/index.js](file:///c:/Users/mitta/Rakt-Setu/api/index.js) (with [server/api/index.js](file:///c:/Users/mitta/Rakt-Setu/server/api/index.js) supporting standalone `server/` deployment), requiring `MONGODB_URI`, a >=32-character `JWT_SECRET`, `CORS_ORIGIN`, and S3/R2 credentials (`STORAGE_PROVIDER=s3` or `r2`) for document uploads.
