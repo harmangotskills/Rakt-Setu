@@ -119,7 +119,7 @@ In [server/src/app.js](file:///c:/Users/mitta/Rakt-Setu/server/src/app.js), ever
 | `/api/inventory` | [inventory.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/inventory.routes.js) | Inventory search & 8-group stock aggregation (`ADMIN`, `SUPER_ADMIN`, `HOSPITAL_STAFF`), atomic unit reservation (`POST /:id/reserve`), and unit CRUD (`ADMIN`, `SUPER_ADMIN`). |
 | `/api/requests` | [request.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/request.routes.js) | Blood requisition lifecycle (`Pending` -> `Approved` -> `Dispatched` / `Fulfilled` / `Rejected` / `Cancelled`), compatibility matching (`GET /:id/match`), with hospital isolation for `HOSPITAL_STAFF` and dispatch restricted to admins. |
 | `/api/hospitals`, `/api/bloodbanks`, `/api/bloodbank` | [hospital.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/hospital.routes.js) | Public facility directory & verified emergency network stock, facility profile/inventory updates (facility-isolated for `HOSPITAL_STAFF`), and facility regulatory document management. |
-| `/api/documents` | [document.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/document.routes.js) | Universal upload, photo upload, listing, deletion, single-use access token minting (`POST /:id/token`), and authenticated/token-scoped file streaming. |
+| `/api/documents` | [document.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/document.routes.js) | Universal upload, photo upload, listing, deletion, single-use access token minting (`POST /:id/token`), and authenticated/token scoped file streaming. |
 
 ---
 
