@@ -67,7 +67,7 @@ Defined in [App.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/App.jsx):
 - **`AuthProvider`** ([AuthContext.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/context/AuthContext.jsx)): Hydrates the active session on boot via `GET /api/auth/me`, normalizes user roles/facility metadata ([session.js](file:///c:/Users/mitta/Rakt-Setu/client/src/utils/session.js)), purges legacy storage keys, and wires a global `401` unauthorized handler.
 - **`ToastProvider`** ([ToastContext.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/context/ToastContext.jsx)) & **`ConfirmDialogProvider`** ([ConfirmDialogContext.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/context/ConfirmDialogContext.jsx)): Global transient notifications and confirmation modals.
 
-### 3.2 Routing & Role-Portal Mapping
+### 3.2 Routing & Role Portal Mapping
 Configured in [AppRouter.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/routes/AppRouter.jsx), [ProtectedRoute.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/routes/ProtectedRoute.jsx), and [PublicOnlyRoute.jsx](file:///c:/Users/mitta/Rakt-Setu/client/src/routes/PublicOnlyRoute.jsx):
 - Legacy `.html` routes (e.g., `/donor/dashboard.html`) automatically redirect to clean SPA paths.
 - Role names are mapped bidirectionally between backend roles and frontend portals ([session.js](file:///c:/Users/mitta/Rakt-Setu/client/src/utils/session.js)):
