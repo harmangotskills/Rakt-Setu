@@ -9,7 +9,7 @@ procurement suffers from critical bottlenecks:
     Hospitals and patients cannot easily identify which regional blood
     bank has compatible, unexpired blood units available in real time.
 
-2.  **Inventory Race Conditions and Double-Allocation:**\
+2.  **Inventory Race Conditions and Double Allocation:**\
     Fragmented systems allow concurrent requisitions to claim the same
     physical blood unit, leading to critical delays at the point of
     care.
