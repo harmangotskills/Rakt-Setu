@@ -1,6 +1,6 @@
 # Rakt-Setu System Architecture
 
-Rakt-Setu is a **3-tier, database-first blood donation and emergency coordination platform** connecting **Donors**, **Hospitals**, and **Blood Banks** with centralized inventory tracking, deterministic compatibility matching, atomic reservation guarantees, and ACID-transactional requisition workflows.
+Rakt-Setu is a **3-tier, database-first blood donation and emergency coordination platform** connecting **Donors**, **Hospitals**, and **Blood Banks** with centralized inventory tracking, deterministic compatibility matching, atomic reservation guarantees, and ACID transactional requisition workflows.
 
 ---
 
