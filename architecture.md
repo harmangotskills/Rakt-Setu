@@ -41,7 +41,7 @@ flowchart TB
 ### Key Architectural Principles
 1. **Database-First Authoritative State:** MongoDB (`raktsetu`) is the single source of truth. Legacy client-side storage keys (`rs_users_store`, `rs_jwt_token`, etc.) are actively purged on initialization (`purgeLegacyStorage` in [storage.js](file:///c:/Users/mitta/Rakt-Setu/client/src/utils/storage.js)), restricting `localStorage` strictly to non-sensitive UI preferences (`rs_pref_*`).
 2. **Fail-Closed Concurrency & ACID Guarantees:** Blood unit reservations use atomic conditional updates, while multi-document state transitions (request dispatch/fulfillment/cancellation and appointment completion) execute inside MongoDB replica-set transactions via [transactionHelper.js](file:///c:/Users/mitta/Rakt-Setu/server/src/utils/transactionHelper.js).
-3. **Zero-Trust Security & Role Isolation:** Authentication defaults to `HttpOnly`, `SameSite=Lax` JWT cookies (`rs_jwt_token`) backed by `tokenVersion` revocation , defense-in-depth CSRF checks, strict RBAC, and facility-level isolation.
+3. **Zero-Trust Security & Role Isolation:** Authentication defaults to `HttpOnly`, `SameSite=Lax` JWT cookies (`rs_jwt_token`) backed by `tokenVersion` revocation, defense-in-depth CSRF checks, strict RBAC, and facility-level isolation.
 4. **Dual Runtime Compatibility:** The Express app ([app.js](file:///c:/Users/mitta/Rakt-Setu/server/src/app.js)) runs both as a long-lived Node HTTP server ([server.js](file:///c:/Users/mitta/Rakt-Setu/server/src/server.js)) and as a Vercel serverless function ([api/index.js](file:///c:/Users/mitta/Rakt-Setu/api/index.js)) with cached MongoDB connection pooling ([db.js](file:///c:/Users/mitta/Rakt-Setu/server/src/config/db.js)).
 
 ---
