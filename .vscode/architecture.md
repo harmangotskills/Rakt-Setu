@@ -1,4 +1,4 @@
-# Rakt-Setu System Architecture
+# Rakt Setu System Architecture
 
 Rakt-Setu is a **3 tier, database first blood donation and emergency coordination platform** connecting **Donors**, **Hospitals**, and **Blood Banks** with centralized inventory tracking, deterministic compatibility matching, atomic reservation guarantees, and ACID transactional requisition workflows.
 
@@ -115,7 +115,7 @@ In [server/src/app.js](file:///c:/Users/mitta/Rakt-Setu/server/src/app.js), ever
 
 | Mount Path | Router File | Core Capabilities & Access Rules |
 | :--- | :--- | :--- |
-| `/api/auth` | [auth.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/auth.routes.js) | `POST /register` (blocks `SUPER_ADMIN` self-registration, maps `HOSPITAL` -> `HOSPITAL_STAFF` and `BLOOD_BANK` -> `ADMIN`), `POST /login` (optional `expectedRole` portal check, role-scoped profile sanitization), `GET /me`, `POST /logout` (verifies token ignoring expiration, increments `tokenVersion`, and clears cookie). |
+| `/api/auth` | [auth.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/auth.routes.js) | `POST /register` (blocks `SUPER_ADMIN` self-registration, maps `HOSPITAL` -> `HOSPITAL_STAFF` and `BLOOD_BANK` -> `ADMIN`), `POST /login` (optional `expectedRole` portal check, role scoped profile sanitization), `GET /me`, `POST /logout` (verifies token ignoring expiration, increments `tokenVersion`, and clears cookie). |
 | `/api/donors` | [donor.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/donor.routes.js) | Donor profile/vitals (`DONOR`), donation history, appointment booking/cancellation, staff appointment completion (`HOSPITAL_STAFF`, `ADMIN`, `SUPER_ADMIN`), donor directory, and donor document/photo uploads. |
 | `/api/inventory` | [inventory.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/inventory.routes.js) | Inventory search & 8-group stock aggregation (`ADMIN`, `SUPER_ADMIN`, `HOSPITAL_STAFF`), atomic unit reservation (`POST /:id/reserve`), and unit CRUD (`ADMIN`, `SUPER_ADMIN`). |
 | `/api/requests` | [request.routes.js](file:///c:/Users/mitta/Rakt-Setu/server/src/routes/request.routes.js) | Blood requisition lifecycle (`Pending` -> `Approved` -> `Dispatched` / `Fulfilled` / `Rejected` / `Cancelled`), compatibility matching (`GET /:id/match`), with hospital isolation for `HOSPITAL_STAFF` and dispatch restricted to admins. |
